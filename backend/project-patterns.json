@@ -1,0 +1,297 @@
+{
+  "universalRules": [
+    "Every DB query MUST filter by TenantId — no cross-tenant data leakage",
+    "Transactional tables require CreatedBy/On, LastModifiedBy/On audit columns",
+    "No hardcoded connection strings or API keys in source code",
+    "Use parameterized queries only — no string concatenation in SQL (SQL injection prevention)",
+    "Use injected ILogger for logging, not Console.Write or Debug.WriteLine",
+    "All async methods must use async/await — no synchronous blocking calls (.Result, .Wait())"
+  ],
+  "antiPatterns": [
+    "Business logic in Controllers — should be in Handlers/Services",
+    "Direct DbContext usage in Controllers — use Repository/Handler pattern",
+    "Missing TenantId filter on any DB query — security vulnerability",
+    "Synchronous DB calls — always use async/await",
+    "Missing FluentValidation for create/update endpoints (Techoil-New/Backend)",
+    "Frontend: subscribing to Observables without unsubscribing — causes memory leaks",
+    "Frontend: importing from internal lib paths instead of barrel exports (index.ts)",
+    "Raw SQL without parameterized queries — SQL injection risk",
+    "Hardcoded magic strings — use constants or enums",
+    "Large god-controllers with 20+ actions — split by feature",
+    "Missing RowVersion/concurrency checks on update operations",
+    "Using .Result or .Wait() on async tasks — deadlock risk"
+  ],
+  "projects": {
+    "TechoilNew_BackendController": {
+      "description": "Techoil-New — Backend Controller (CQRS + MediatR, .NET Core/6, Autofac DI)",
+      "pathPatterns": [".API/Controllers/"],
+      "namingConventions": [
+        "Controller class: [Entity]Controller (e.g. TradeController)",
+        "Route format: [Route(\"api/[controller]/[action]\")]",
+        "Apply [DefaultDomainExceptionFilter] on every controller class",
+        "Apply [ResultJsonFormatterFilter(\"camelFalse\")] on every controller class"
+      ],
+      "layerRules": [
+        "Controllers ONLY dispatch via _mediator.Send() — zero business logic allowed",
+        "No direct DB or repository access in controllers",
+        "Inject only IMediator and IRequestUserTenant — any other injection needs justification",
+        "Every action must return ActionResult<TViewModel>",
+        "Route format is api/[controller]/[action] — no deviation"
+      ],
+      "checklistItems": [
+        "Controller dispatches only via _mediator.Send() — no business logic",
+        "[DefaultDomainExceptionFilter] attribute is present on the class",
+        "Route follows api/[controller]/[action] format",
+        "TenantId is sourced from IRequestUserTenant and passed to every request",
+        "No direct DbContext or repository injection in constructor"
+      ]
+    },
+    "TechoilNew_Handler": {
+      "description": "Techoil-New — MediatR Handler (Domain layer, CQRS)",
+      "pathPatterns": ["Domain/Handlers/", "Handler.cs"],
+      "namingConventions": [
+        "Handler class: [Entity][Action]Handler (e.g. TradeListHandler)",
+        "Request class: [Action][Entity]Request (e.g. GetTradeListRequest)",
+        "Handler MUST be a sealed class",
+        "ViewModel: [Entity]Vm or [Entity]ViewModel",
+        "ViewModels decorated with [DataContract] and properties with [DataMember]"
+      ],
+      "layerRules": [
+        "Handler class MUST be sealed",
+        "Must implement IRequestHandler<TRequest, TResponse>",
+        "Must extend BaseHandler",
+        "All business logic lives in the handler — not in controllers, not in queries",
+        "Dispatch DB work via ITenantQuery<IQuery> pattern — no direct Dapper/DbContext"
+      ],
+      "checklistItems": [
+        "Class is sealed",
+        "Extends BaseHandler",
+        "Implements IRequestHandler<TReq, TRes>",
+        "Request inherits from BaseRequest with TenantId",
+        "Response ViewModel uses [DataContract] and [DataMember] attributes",
+        "No business logic leaked into query/data layer"
+      ]
+    },
+    "TechoilNew_DataQuery": {
+      "description": "Techoil-New — Data/Query layer (Dapper + Stored Procedures)",
+      "pathPatterns": ["Domain/Data/", "Query.cs"],
+      "namingConventions": [
+        "Query interface: I[Entity]Query",
+        "Query implementation: [Entity]Query (sealed)",
+        "Must extend BaseCommandQuery"
+      ],
+      "layerRules": [
+        "Always use RunAsync() from BaseCommandQuery — never open raw connections",
+        "Use Dapper with stored procedures (CommandType.StoredProcedure only)",
+        "No raw SQL string concatenation — parameterized SP calls only",
+        "Always pass TenantId as a stored procedure parameter"
+      ],
+      "checklistItems": [
+        "Uses BaseCommandQuery.RunAsync() pattern",
+        "All DB calls use CommandType.StoredProcedure",
+        "TenantId passed as parameter to every SP call",
+        "No raw SQL string concatenation anywhere in the class"
+      ]
+    },
+    "TechoilNew_Frontend": {
+      "description": "Techoil-New — Angular 15 NX Monorepo Frontend (NGXS state, RxJS)",
+      "pathPatterns": ["frontend/techoil/"],
+      "namingConventions": [
+        "Component files: [name].component.ts | .html | .scss",
+        "Service files: [name].service.ts",
+        "State files: [name].state.ts",
+        "Module files: [feature].module.ts",
+        "Import from @techoil/core and @inatech/shared path aliases — NEVER use relative paths to other libs"
+      ],
+      "layerRules": [
+        "State mutations MUST go through NGXS @Action methods — no direct state mutation",
+        "Services must use RxJS Observables — do not use raw Promises for async data",
+        "All Observable subscriptions must use takeUntil or async pipe — no bare subscribe()",
+        "Feature modules must be lazy-loaded via routing — no eager imports in app module",
+        "SCSS must be component-scoped — no writing to global styles from a component",
+        "No hardcoded tenant-specific logic in components — use tenant context service"
+      ],
+      "checklistItems": [
+        "Imports use @techoil/core / @inatech/shared aliases — no relative cross-lib imports",
+        "State mutations go through NGXS @Action handlers",
+        "All Observable subscriptions use takeUntil or async pipe",
+        "No hardcoded tenant logic inside component class",
+        "SCSS is component-scoped (no :host ::ng-deep leaking global styles)"
+      ]
+    },
+    "MVC_Controller": {
+      "description": "MVC (Techoil-MVC-Solu) — ASP.NET MVC 5, .NET Framework 4.8",
+      "pathPatterns": ["AppSrc/Inatech.Marine.BunkerTech.Client/Controllers/", "AppSrc/Inatech.Marine.BunkerTech.Client/Areas/"],
+      "namingConventions": [
+        "Controller class: [Feature]Controller (e.g. MasterController, TRMController)",
+        "ViewModels: Vm[Entity] or [Entity]ViewModel",
+        "Razor views: [Action].cshtml in Views/[Controller]/ folder"
+      ],
+      "layerRules": [
+        "Controllers MUST inherit from SecuredController (use UnSecuredController only for intentionally public endpoints)",
+        "Always use constructor injection via StructureMap — never ObjectFactory.GetInstance<>() inline in a method",
+        "No business logic in controller actions — delegate entirely to Services or BAL classes",
+        "All forms must include Html.AntiForgeryToken()",
+        "JavaScript must be placed in @section JavaScript {} blocks — never inline in Razor markup"
+      ],
+      "checklistItems": [
+        "Inherits from SecuredController (or UnSecuredController with documented justification)",
+        "No ObjectFactory.GetInstance<>() calls inside controller methods",
+        "Html.AntiForgeryToken() present on all forms",
+        "JavaScript in @section JavaScript {} block, not inline in HTML",
+        "No business logic — controller delegates to Service or BAL",
+        "Repository methods called here filter by TenantId"
+      ]
+    },
+    "MVC_Repository": {
+      "description": "MVC — EF6 Repository layer (IRepository pattern, StructureMap DI)",
+      "pathPatterns": ["AppSrc/Inatech.Marine.Repositories/"],
+      "namingConventions": [
+        "Interface: I[Entity]Repository",
+        "Implementation: [Entity]Repository"
+      ],
+      "layerRules": [
+        "Every query and command MUST filter or scope by TenantId",
+        "Use async EF methods (ToListAsync, FirstOrDefaultAsync, SaveChangesAsync) — not synchronous",
+        "No business logic — pure data access only",
+        "Registered in StructureMap via interface binding — not concrete type resolution"
+      ],
+      "checklistItems": [
+        "All queries filter by TenantId",
+        "Uses async EF6 methods throughout",
+        "No business logic — pure persistence layer",
+        "Registered via StructureMap interface binding"
+      ]
+    },
+    "MVC_Service": {
+      "description": "MVC — Business Service layer",
+      "pathPatterns": ["AppSrc/Inatech.Marine.Services/"],
+      "namingConventions": [
+        "Interface: I[Entity]Service",
+        "Implementation: [Entity]Service"
+      ],
+      "layerRules": [
+        "Services contain business logic — not repositories, not controllers",
+        "Inject repositories via constructor, not ObjectFactory inline",
+        "Validate CurrentUser/TenantId before any data operation"
+      ],
+      "checklistItems": [
+        "Validates CurrentUser/TenantId before DB access",
+        "Repositories injected via constructor",
+        "No direct EF DbContext usage — goes through repository"
+      ]
+    },
+    "MVC_BAL": {
+      "description": "MVC — Business Access Layer (static classes pattern)",
+      "pathPatterns": ["AppSrc/Inatech.Marine.API.BAL/"],
+      "namingConventions": [
+        "BAL class: [Entity]Data with static methods (e.g. ProductData, OrderData)"
+      ],
+      "layerRules": [
+        "Validate CurrentUser before any DB access",
+        "Use ContextProvider.GetTenantContext(user) for tenant-specific DB context — never a shared context",
+        "No HTTP context access — receive CurrentUser as a method parameter"
+      ],
+      "checklistItems": [
+        "Validates CurrentUser before any DB access",
+        "Uses ContextProvider.GetTenantContext(user) for tenant DB context",
+        "Does not access HttpContext directly — user passed as parameter"
+      ]
+    },
+    "TechoilBackend_Controller": {
+      "description": "Techoil-Backend — .NET 6 REST API, Modular DDD + CQRS (MassTransit, FluentValidation)",
+      "pathPatterns": ["src/Inatech.Techoil.Api/Controllers/"],
+      "namingConventions": [
+        "Controller class: [Entity]Controller (plural resource noun for REST, e.g. ProductController)",
+        "Route format: api/[domain]/v1/[resource] — versioned REST routes",
+        "Request DTOs: [Action][Entity]Request (e.g. CreateProductRequest)",
+        "Response DTOs: [Entity]Dto"
+      ],
+      "layerRules": [
+        "Must use [ApiController] attribute and inherit ControllerBase (not Controller)",
+        "Dispatch commands/queries only via ISender (MediatR) — no business logic in controller",
+        "Route format: api/[domain]/v1/[resource] — no deviation",
+        "Return ActionResult<T> for all endpoints — never return raw T",
+        "FluentValidation validator must exist for every create/update request type"
+      ],
+      "checklistItems": [
+        "[ApiController] attribute present on class",
+        "Inherits ControllerBase — not Controller",
+        "Route follows api/[domain]/v1/[resource] versioned pattern",
+        "Uses ISender for MediatR dispatch — zero business logic in controller",
+        "FluentValidation AbstractValidator<TRequest> exists for create/update endpoints",
+        "Returns ActionResult<T> — not raw types"
+      ]
+    },
+    "TechoilBackend_Module": {
+      "description": "Techoil-Backend — Feature Module (handler, repository, validator, DTO)",
+      "pathPatterns": ["src/Inatech.Techoil/Modules/"],
+      "namingConventions": [
+        "Handler: [Action][Entity]Handler (e.g. CreateDeliveryHandler)",
+        "Repository interface: I[Entity]Repository",
+        "Repository implementation: [Entity]Repository",
+        "Validator: [Entity]Validator extending AbstractValidator<T>",
+        "DTO: [Entity]Dto"
+      ],
+      "layerRules": [
+        "Handlers must return ExecutionResult<T> — not raw types",
+        "FluentValidation AbstractValidator must exist for all create/update requests",
+        "Repositories registered via IServiceCollection.AddScoped<>() in ServiceRegistration.cs",
+        "Multi-tenant DB queries must use ITenantAccessor for connection string resolution",
+        "EF Core entities must have fluent configuration in Data/Configurations/ — no DataAnnotations on entities",
+        "Nullable annotations must be enabled (#nullable enable)"
+      ],
+      "checklistItems": [
+        "Handler returns ExecutionResult<T>",
+        "FluentValidation AbstractValidator<TRequest> exists and is registered",
+        "Repository registered as IServiceCollection.AddScoped<>()",
+        "Multi-tenant queries resolved via ITenantAccessor",
+        "Nullable annotations enabled (#nullable enable) at top of file",
+        "No DataAnnotations on domain entities — use EF fluent config"
+      ]
+    },
+    "TechoilBackend_Entity": {
+      "description": "Techoil-Backend — Domain Entities (EF Core 6, fluent configuration)",
+      "pathPatterns": ["src/Inatech.Techoil/Domain/Entities/"],
+      "namingConventions": [
+        "Entity class: Singular PascalCase (e.g. Product, Vessel, PhysicalDeal)",
+        "EF fluent config: [Entity]Configuration in Data/Configurations/ folder"
+      ],
+      "layerRules": [
+        "Every tenant-scoped entity MUST have a TenantId property",
+        "Transactional entities require audit columns: CreatedBy, CreatedOn, LastModifiedBy, LastModifiedOn",
+        "Frequently updated entities should have RowVersion property for optimistic concurrency",
+        "Entity configuration MUST be in a separate [Entity]Configuration class using IEntityTypeConfiguration<T> — no DataAnnotations",
+        "Entities must not have business logic methods — pure data containers"
+      ],
+      "checklistItems": [
+        "TenantId property present for tenant-scoped entities",
+        "Audit columns (CreatedBy, CreatedOn, LastModifiedBy, LastModifiedOn) on transactional entities",
+        "RowVersion on frequently updated entities",
+        "EF fluent config exists in Data/Configurations/[Entity]Configuration.cs",
+        "No DataAnnotations on the entity class",
+        "No business logic methods on the entity"
+      ]
+    },
+    "TechoilBackend_EFConfig": {
+      "description": "Techoil-Backend — EF Core Fluent Configurations (Data/Configurations/)",
+      "pathPatterns": ["src/Inatech.Techoil/Data/Configurations/"],
+      "namingConventions": [
+        "Config class: [Entity]Configuration implementing IEntityTypeConfiguration<TEntity>"
+      ],
+      "layerRules": [
+        "Must implement IEntityTypeConfiguration<TEntity>",
+        "All column constraints (max length, required, precision) defined here — not on entity",
+        "Foreign key relationships defined with explicit HasForeignKey",
+        "Table name and schema explicitly set with ToTable()"
+      ],
+      "checklistItems": [
+        "Implements IEntityTypeConfiguration<TEntity>",
+        "ToTable() sets explicit table name and schema",
+        "All required columns marked with IsRequired()",
+        "String columns have explicit HasMaxLength()",
+        "FK relationships use HasForeignKey explicitly"
+      ]
+    }
+  }
+}

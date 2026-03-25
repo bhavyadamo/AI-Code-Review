@@ -1,0 +1,261 @@
+<!-- Header -->
+<div class="mb-6 fade-in">
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900">Pull Request Dashboard</h1>
+      <p class="text-sm text-gray-500 mt-1">Active PRs from Azure DevOps &mdash; Techoil / AI-POC</p>
+    </div>
+    <button class="btn-primary flex items-center gap-2" (click)="loadPrs()" [disabled]="loading()">
+      <mat-icon style="font-size:18px;width:18px;height:18px;">refresh</mat-icon>
+      Refresh
+    </button>
+  </div>
+</div>
+
+<!-- Stats bar -->
+@if (prs().length > 0) {
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6 fade-in">
+    <div class="card text-center">
+      <div class="text-2xl font-bold text-indigo-600">{{ prs().length }}</div>
+      <div class="text-xs text-gray-500 mt-1">Active PRs</div>
+    </div>
+    <div class="card text-center">
+      <div class="text-2xl font-bold text-red-500">{{ prs() | prsWithRisk:'CRITICAL' }}</div>
+      <div class="text-xs text-gray-500 mt-1">Critical Risk</div>
+    </div>
+    <div class="card text-center">
+      <div class="text-2xl font-bold text-orange-500">{{ prs() | prsWithRisk:'HIGH' }}</div>
+      <div class="text-xs text-gray-500 mt-1">High Risk</div>
+    </div>
+    <div class="card text-center">
+      <div class="text-2xl font-bold text-green-500">{{ prs() | prsWithRisk:'SAFE' }}</div>
+      <div class="text-xs text-gray-500 mt-1">Safe to Merge</div>
+    </div>
+  </div>
+}
+
+<!-- Filters -->
+<div class="card mb-5 fade-in">
+  <div class="flex flex-wrap gap-3 items-end">
+    <!-- Search -->
+    <div class="flex-1 min-w-48">
+      <label class="text-xs font-medium text-gray-500 block mb-1">Search</label>
+      <div class="relative">
+        <mat-icon class="absolute left-3 top-2 text-gray-400" style="font-size:18px;width:18px;height:18px;">search</mat-icon>
+        <input
+          [(ngModel)]="searchText"
+          type="text"
+          placeholder="Search by title or author..."
+          class="w-full pl-9 pr-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400"
+        />
+      </div>
+    </div>
+
+    <!-- Author filter -->
+    <div class="min-w-40">
+      <label class="text-xs font-medium text-gray-500 block mb-1">Author</label>
+      <select [(ngModel)]="filterAuthor"
+        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white">
+        <option value="">All Authors</option>
+        @for (author of uniqueAuthors(); track author) {
+          <option [value]="author">{{ author }}</option>
+        }
+      </select>
+    </div>
+
+    <!-- Risk filter -->
+    <div class="min-w-36">
+      <label class="text-xs font-medium text-gray-500 block mb-1">Risk Level</label>
+      <select [(ngModel)]="filterRiskLevel"
+        class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300 bg-white">
+        <option value="">All Levels</option>
+        <option value="CRITICAL">Critical</option>
+        <option value="HIGH">High</option>
+        <option value="MEDIUM">Medium</option>
+        <option value="LOW">Low</option>
+        <option value="NONE">None</option>
+      </select>
+    </div>
+
+    <!-- Clear -->
+    <button class="btn-secondary flex items-center gap-1.5" (click)="clearFilters()">
+      <mat-icon style="font-size:16px;width:16px;height:16px;">clear</mat-icon>
+      Clear
+    </button>
+  </div>
+
+  @if (filteredPrs().length !== prs().length) {
+    <div class="mt-2 text-xs text-indigo-600">
+      Showing {{ filteredPrs().length }} of {{ prs().length }} pull requests
+    </div>
+  }
+</div>
+
+<!-- Loading state -->
+@if (loading()) {
+  <div class="flex flex-col items-center justify-center py-24 fade-in">
+    <mat-spinner diameter="48" color="primary"></mat-spinner>
+    <p class="text-gray-500 mt-4 text-sm">Fetching pull requests from Azure DevOps...</p>
+  </div>
+}
+
+<!-- Error state -->
+@if (error() && !loading()) {
+  <div class="card border-l-4 border-red-400 bg-red-50 fade-in">
+    <div class="flex items-start gap-3">
+      <mat-icon class="text-red-500 mt-0.5">error_outline</mat-icon>
+      <div>
+        <p class="font-semibold text-red-800">Failed to load pull requests</p>
+        <p class="text-sm text-red-600 mt-0.5">{{ error() }}</p>
+        <button class="mt-2 text-sm text-red-600 underline" (click)="loadPrs()">Try again</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Empty state -->
+@if (!loading() && !error() && prs().length === 0) {
+  <div class="card text-center py-16 fade-in">
+    <mat-icon class="text-gray-300 mb-3" style="font-size:64px;width:64px;height:64px;">inbox</mat-icon>
+    <p class="text-gray-500 text-lg font-medium">No active pull requests</p>
+    <p class="text-gray-400 text-sm mt-1">Create a PR in Azure DevOps to get started</p>
+  </div>
+}
+
+<!-- PR Table -->
+@if (!loading() && !error() && filteredPrs().length > 0) {
+  <div class="card p-0 overflow-hidden fade-in">
+    <div class="overflow-x-auto">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th class="w-16">PR #</th>
+            <th>Title</th>
+            <th>Author</th>
+            <th>Branch</th>
+            <th>Created</th>
+            <th class="w-28">Risk Level</th>
+            <th>Merge Status</th>
+            <th class="w-36 text-center">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (pr of filteredPrs(); track pr.id) {
+            <tr>
+
+              <!-- PR ID -->
+              <td>
+                <a
+                  [href]="'https://dev.azure.com/inatech/Techoil/_git/AI-POC/pullrequest/' + pr.id"
+                  target="_blank"
+                  (click)="$event.stopPropagation()"
+                  class="font-mono text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded font-semibold hover:bg-indigo-100 hover:underline">
+                  #{{ pr.id }}
+                </a>
+              </td>
+
+              <!-- Title -->
+              <td>
+                <div class="font-medium text-gray-900 truncate max-w-64" [title]="pr.title">
+                  {{ pr.title }}
+                </div>
+                <div class="text-xs text-gray-400 mt-0.5">{{ pr.status }}</div>
+              </td>
+
+              <!-- Author -->
+              <td>
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                    {{ pr.author[0].toUpperCase() }}
+                  </div>
+                  <span class="text-sm truncate max-w-32" [title]="pr.author">{{ pr.author }}</span>
+                </div>
+              </td>
+
+              <!-- Branch -->
+              <td>
+                <div class="flex items-center gap-1 text-xs">
+                  <a [href]="'https://dev.azure.com/inatech/Techoil/_git/AI-POC?version=GB' + pr.sourceBranch"
+                     target="_blank"
+                     (click)="$event.stopPropagation()"
+                     class="bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded font-mono truncate max-w-28 hover:bg-purple-100 hover:underline"
+                     [title]="pr.sourceBranch">{{ pr.sourceBranch }}</a>
+                  <mat-icon class="text-gray-300" style="font-size:14px;width:14px;height:14px;">arrow_forward</mat-icon>
+                  <a [href]="'https://dev.azure.com/inatech/Techoil/_git/AI-POC?version=GB' + pr.targetBranch"
+                     target="_blank"
+                     (click)="$event.stopPropagation()"
+                     class="text-gray-500 font-mono truncate max-w-20 hover:underline hover:text-indigo-600"
+                     [title]="pr.targetBranch">{{ pr.targetBranch }}</a>
+                </div>
+              </td>
+
+              <!-- Created Date -->
+              <td>
+                <span class="text-sm text-gray-600">{{ formatDate(pr.createdDate) }}</span>
+              </td>
+
+              <!-- Risk Level -->
+              <td>
+                @if (pr.riskLevel) {
+                  <span class="px-2 py-0.5 rounded-full text-xs font-semibold" [ngClass]="getRiskClass(pr.riskLevel)">
+                    {{ pr.riskLevel }}
+                  </span>
+                } @else {
+                  <span class="text-xs text-gray-400 italic">Not reviewed</span>
+                }
+              </td>
+
+              <!-- Merge Status -->
+              <td>
+                @if (pr.mergeRecommendation) {
+                  <div class="flex items-center gap-1.5">
+                    <mat-icon [ngClass]="getMergeClass(pr.mergeRecommendation)" style="font-size:16px;width:16px;height:16px;">
+                      {{ getMergeIcon(pr.mergeRecommendation) }}
+                    </mat-icon>
+                    <span class="text-xs" [ngClass]="getMergeClass(pr.mergeRecommendation)" [title]="pr.mergeRecommendation">
+                      {{ pr.mergeRecommendation.split(' - ')[0] }}
+                    </span>
+                  </div>
+                } @else {
+                  <span class="text-xs text-gray-400">—</span>
+                }
+              </td>
+
+              <!-- Actions -->
+              <td>
+                <div class="flex items-center justify-center gap-2">
+                  <!-- Run Review -->
+                  @if (reviewingPrId() === pr.id) {
+                    <mat-spinner diameter="20"></mat-spinner>
+                  } @else {
+                    <button
+                      class="btn-primary text-xs px-3 py-1.5 flex items-center gap-1"
+                      (click)="runReview(pr.id, $event)"
+                      [matTooltip]="'Run AI Review'">
+                      <mat-icon style="font-size:14px;width:14px;height:14px;">auto_awesome</mat-icon>
+                      Run Review
+                    </button>
+                  }
+
+                  <!-- View -->
+                  <button
+                    class="btn-secondary text-xs px-3 py-1.5"
+                    (click)="viewPr(pr.id)"
+                    [matTooltip]="'View PR Details'">
+                    <mat-icon style="font-size:14px;width:14px;height:14px;">visibility</mat-icon>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table footer -->
+    <div class="px-5 py-3 border-t border-gray-50 text-xs text-gray-400 flex justify-between items-center">
+      <span>{{ filteredPrs().length }} pull request(s)</span>
+      <span>Last updated: {{ formatDate(lastUpdated) }}</span>
+    </div>
+  </div>
+}
